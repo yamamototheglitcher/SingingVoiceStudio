@@ -23,6 +23,7 @@ import sys
 import tempfile
 import zipfile
 
+UPSTREAM_REPO = 'masonasons/SingingVoiceStudio'
 VOCALWRITER = 'https://github.com/masonasons/vocalwriter.git'
 VW_FILES = [
     'assets/VocalWriter.app/Contents/Resources/VocalWriter.rsrc',
