@@ -1,19 +1,3 @@
-"""voice_data.py -- gather the voice data a release carries, for a machine that
-has none of it (the release workflow, .github/workflows/release.yml).
-
-    python scripts/voice_data.py OUT
-
-writes, laid out as the build scripts look for them in this tree:
-
-    OUT/assets/...                 VocalWriter 2.0's files, from the VocalWriter
-                                   Studio repository (github.com/masonasons/vocalwriter)
-    OUT/voices/microsoft/*.spd     Microsoft Sam, Mike and Mary, and their .sdf
-                                   files, from the newest release of this
-                                   program that carries them in its Windows zip
-
-DECtalk is built from source and the SSI-263 needs nothing, so neither is
-here. Needs git, and the GitHub CLI (gh) signed in or given GH_TOKEN.
-"""
 import json
 import os
 import re
@@ -33,7 +17,6 @@ VW_FILES = [
     'assets/License Agreement.rtf',
 ]
 MS_FILES = ['Sam.spd', 'Sam.sdf', 'Mike.spd', 'Mike.sdf', 'Mary.spd', 'Mary.sdf']
-# the Windows zip, not the disk image or anything else on a release
 WINDOWS_ZIP = re.compile(r'^SingingVoiceStudio-[0-9][^/]*\.zip$')
 
 
@@ -52,21 +35,27 @@ def vocalwriter(out, work):
 
 
 def microsoft(out, work):
-    releases = json.loads(run('gh', 'release', 'list', '--limit', '50', '--exclude-drafts',
-                              '--json', 'tagName,publishedAt'))
+    releases = json.loads(run(
+        'gh', 'release', 'list', '-R', UPSTREAM_REPO,
+        '--limit', '50', '--exclude-drafts', '--json', 'tagName,publishedAt'
+    ))
     releases.sort(key=lambda r: r['publishedAt'], reverse=True)
     for r in releases:
         tag = r['tagName']
-        assets = json.loads(run('gh', 'release', 'view', tag, '--json', 'assets'))['assets']
+        assets = json.loads(run(
+            'gh', 'release', 'view', tag, '-R', UPSTREAM_REPO, '--json', 'assets'
+        ))['assets']
         names = [a['name'] for a in assets if WINDOWS_ZIP.match(a['name'])]
         if not names:
             continue
         where = os.path.join(work, tag)
-        run('gh', 'release', 'download', tag, '--pattern', names[0], '--dir', where)
+        run(
+            'gh', 'release', 'download', tag, '-R', UPSTREAM_REPO,
+            '--pattern', names[0], '--dir', where
+        )
         got = {}
         with zipfile.ZipFile(os.path.join(where, names[0])) as z:
             for info in z.infolist():
-                # written on Windows, the names may have backslashes in them
                 path = info.filename.replace('\\', '/')
                 parts = path.split('/')
                 if len(parts) >= 3 and parts[-3:-1] == ['voices', 'microsoft']:
